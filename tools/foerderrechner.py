@@ -169,16 +169,23 @@ def seite_html():
 # ---------------------------------------------------------------- Datenschutz, Umleitung, Sitemap
 DSE_ABSAETZE = [
     ('Förderrechner:', ' Auf der Seite robbe-consulting.de/foerderrechner binden wir unseren Förderrechner ein. Er läuft auf einem '
-     'von uns betriebenen Server unter foerderfinder.robbe-consulting.de; beim Aufruf werden die technisch notwendigen '
-     'Verbindungsdaten verarbeitet (siehe Ziffer 4). Ihre Angaben zu Postleitzahl, Vorhaben und Betriebsgröße verwenden wir nur, '
-     'um das Ergebnis zu berechnen; sie werden nicht gespeichert. Der Förderrechner setzt keine Cookies und lädt keine Dienste Dritter.'),
+     'von uns gemieteten Server der Hostinger International Ltd. mit Serverstandort Deutschland unter '
+     'foerderfinder.robbe-consulting.de; beim Aufruf werden die technisch notwendigen Verbindungsdaten verarbeitet (siehe Ziffer 4). '
+     'Ihre Angaben zu Postleitzahl, Vorhaben und Betriebsgröße verwenden wir nur, um das Ergebnis zu berechnen; sie werden nicht '
+     'gespeichert. Der Förderrechner setzt keine Cookies und lädt keine Dienste Dritter.'),
     ('Anfrage über den Förderrechner:', ' Wenn Sie über den Förderrechner eine Anfrage senden, verarbeiten wir Name, Unternehmen '
      '(optional), E-Mail-Adresse, Telefonnummer (optional), Ihre Nachricht sowie Ihre Angaben im Förderrechner und die angezeigten '
      'Programme. Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO) und Art. 6 Abs. 1 lit. b DSGVO '
-     '(vorvertragliche Maßnahmen). Die Anfrage wird auf dem Server des Förderrechners gespeichert, über unsere selbst betriebene '
-     'n8n-Instanz weitergeleitet und per E-Mail an unser Postfach zugestellt. Anfragen im Förderrechner löschen wir automatisch '
-     'nach 12 Monaten.'),
+     '(vorvertragliche Maßnahmen). Die Anfrage wird auf dem Server des Förderrechners gespeichert und über unsere selbst betriebene '
+     'n8n-Instanz auf demselben Server weitergeleitet. Von dort wird sie per E-Mail an unser Postfach zugestellt, das wir bei '
+     'Google Workspace führen (Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland); zur Verarbeitung durch '
+     'Google siehe Ziffer 11. Anfragen im Förderrechner löschen wir automatisch nach 12 Monaten.'),
 ]
+DSE_ZIFFER11 = ('Google Ireland Limited (Google Workspace) – E-Mail-Postfächer unserer Domain, in denen unter anderem Anfragen aus dem '
+                'Förderrechner (Ziffer 5) eingehen. Mit Google besteht ein Vertrag zur Auftragsverarbeitung gemäß Art. 28 DSGVO. Eine '
+                'Verarbeitung personenbezogener Daten in den USA ist dabei nicht ausgeschlossen; sie wird auf den Angemessenheitsbeschluss '
+                'der EU-Kommission (EU-US Data Privacy Framework) gestützt, ergänzend bzw. andernfalls auf Standardvertragsklauseln gemäß '
+                'Art. 46 DSGVO.')
 
 
 def patche_datenschutz(bundle):
@@ -189,13 +196,20 @@ def patche_datenschutz(bundle):
         anker = '</section><section id="ki-chatbot">'
         assert s.count(anker) == 1, 'DSE-Anker (HTML) fehlt'
         neu = ''.join(f'<p><strong>{html.escape(t)}</strong>{html.escape(x, quote=False)}</p>' for t, x in DSE_ABSAETZE)
-        p.write_text(s.replace(anker, neu + anker), encoding='utf8')
+        s = s.replace(anker, neu + anker)
+        anker11 = '</p><p>Im Übrigen werden Daten ausschließlich'
+        assert s.count(anker11) == 1, 'DSE-Anker Ziffer 11 (HTML) fehlt'
+        s = s.replace(anker11, '</p><p>' + html.escape(DSE_ZIFFER11, quote=False) + anker11)
+        p.write_text(s, encoding='utf8')
     b = bundle.read_text(encoding='utf8')
     if '"Förderrechner:"' not in b:
         m = re.search(r'\]\},void 0,!0,\{fileName:"[^"]*Datenschutz\.tsx",lineNumber:97,columnNumber:\d+\},this\),i\.jsxDEV\("section",\{"data-loc":"client/src/pages/Datenschutz\.tsx:114"', b)
         assert m, 'DSE-Anker (Bundle) fehlt'
         neu = ''.join(',' + jsx('"p"', {}, '[' + jsx('"strong"', {}, js(t)) + ',' + js(x) + ']') for t, x in DSE_ABSAETZE)
         b = b[:m.start()] + neu + b[m.start():]
+        anker11 = ',i.jsxDEV("p",{"data-loc":"client/src/pages/Datenschutz.tsx:165",children:"Im Übrigen'
+        assert b.count(anker11) == 1, 'DSE-Anker Ziffer 11 (Bundle) fehlt'
+        b = b.replace(anker11, ',' + jsx('"p"', {}, js(DSE_ZIFFER11)) + anker11)
         bundle.write_text(b, encoding='utf8')
 
 
