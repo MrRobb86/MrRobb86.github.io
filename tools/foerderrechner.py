@@ -88,7 +88,11 @@ def komponente():
         'if(e.data.typ==="foerderfinder-hoehe"&&e.data.hoehe>0)r.current.style.height=Math.ceil(e.data.hoehe)+"px";'
         'if(e.data.typ==="foerderfinder-nach-oben"){const y=r.current.getBoundingClientRect().top+window.scrollY-80;'
         'window.scrollTo({top:y,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"})}};'
-        'window.addEventListener("message",h);return()=>window.removeEventListener("message",h)},[]);'
+        'window.addEventListener("message",h);'
+        # Höhe aktiv nachfragen: das iframe kann geladen sein, bevor dieser Empfänger bereitsteht
+        'const frage=()=>{try{r.current&&r.current.contentWindow.postMessage({typ:"foerderfinder-hoehe-anfragen"},FF_URL)}catch(_){}};'
+        'f&&f.addEventListener("load",frage);frage();const t=setTimeout(frage,1500);'
+        'return()=>{window.removeEventListener("message",h);f&&f.removeEventListener("load",frage);clearTimeout(t)}},[]);'
         f'return {seite}}}'
     )
 
