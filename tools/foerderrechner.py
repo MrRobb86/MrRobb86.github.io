@@ -115,7 +115,7 @@ def patche_bundle():
             raise SystemExit(f'Ankerstelle nicht eindeutig: {alt_txt[:50]} ({s.count(alt_txt)}x)')
         s = s.replace(alt_txt, neu_txt)
     tmp = assets / '_neu.js'
-    tmp.write_text(s, encoding='utf8')
+    tmp.write_text(patche_menue_bundle(s), encoding='utf8')
     patche_datenschutz(tmp)
     s = tmp.read_text(encoding='utf8')
     tmp.unlink()
@@ -231,10 +231,54 @@ def umleitung_und_sitemap():
         sm.write_text(s.replace('</urlset>', eintrag), encoding='utf8')
 
 
+# ---------------------------------------------------------------- Menü: KI-Beratung als Aufklappmenü mit Förderrechner
+MENUE_ALT_DESKTOP = 'i.jsxDEV(qe,{"data-loc":"client/src/components/Header.tsx:'
+def patche_menue_bundle(b):
+    import re
+    if 'kbItems=' in b:
+        return b
+    # Einträge des neuen Aufklappmenüs, direkt nach der Workflow-Liste D definiert
+    anker_d = '],g=I=>({textDecoration:"none"'
+    assert b.count(anker_d) == 1, 'Menü-Anker D fehlt'
+    b = b.replace(anker_d, '],kbItems=[{label:f("Allgemein","Overview"),href:"/ki-beratung",desc:f("Strategie, Use Cases und Einführung","Strategy, use cases and rollout")},'
+                  '{label:f("Förderrechner","Funding finder"),href:"' + PFAD + '",desc:f("Passende Förderung für dein KI-Projekt finden","Find funding for your AI project")}],'
+                  'kbAktiv=["/ki-beratung","' + PFAD + '"].some(I=>n.startsWith(I)),g=I=>({textDecoration:"none"')
+    # Desktop: Link „KI-Beratung“ → Aufklappmenü (gleiche Komponente wie Training/Workflows)
+    m = re.search(r'i\.jsxDEV\(qe,\{"data-loc":"client/src/components/Header\.tsx:\d+",href:"/ki-beratung",style:g\(d\("/ki-beratung"\)\),children:f\("KI-Beratung","AI Consulting"\)\},void 0,!1,\{fileName:"[^"]*",lineNumber:\d+,columnNumber:\d+\},this\)', b)
+    assert m, 'Desktop-Link KI-Beratung fehlt'
+    b = b[:m.start()] + 'i.jsxDEV(Q0,{label:f("KI-Beratung","AI Consulting"),items:kbItems,isActive:kbAktiv},void 0,!1)' + b[m.end():]
+    # Mobil: Unterpunkte ergänzen
+    alt = '{label:f("KI-Beratung","AI Consulting"),href:"/ki-beratung",bold:!0},'
+    assert b.count(alt) == 1, 'Mobil-Eintrag KI-Beratung fehlt'
+    b = b.replace(alt, alt + '{label:f("  Allgemein","  Overview"),href:"/ki-beratung"},{label:f("  Förderrechner","  Funding finder"),href:"' + PFAD + '"},')
+    return b
+
+
+def patche_menue_html():
+    import re
+    knopf = ('<div style="position:relative"><button style="background:none;border:none;cursor:pointer;display:flex;align-items:center;gap:4px;'
+             'padding:8px 10px;border-radius:var(--r-sm);font-family:var(--font-body);font-size:14px;font-weight:{w};color:{c};'
+             'transition:color 0.15s;white-space:nowrap">KI-Beratung<svg width="12" height="12" viewBox="0 0 12 12" fill="none" '
+             'style="transform:rotate(0deg);transition:transform 0.2s;flex-shrink:0"><path d="M2 4L6 8L10 4" stroke="currentColor" '
+             'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></div>')
+    muster = re.compile(r'<a style="text-decoration:none;padding:8px 10px;border-radius:var\(--r-sm\);font-family:var\(--font-body\);font-size:14px;font-weight:\d+;color:[^;]+;transition:color 0\.15s;white-space:nowrap" href="/ki-beratung">KI-Beratung</a>')
+    n = 0
+    for p in ROOT.rglob('*.html'):
+        rel = p.relative_to(ROOT).parts[0]
+        t = p.read_text(encoding='utf8')
+        if not muster.search(t):
+            continue
+        aktiv = rel in ('ki-beratung', PFAD.strip('/'))
+        t = muster.sub(knopf.format(w=600 if aktiv else 500, c='var(--robbe-red)' if aktiv else 'var(--ink-700)'), t, count=1)
+        p.write_text(t, encoding='utf8'); n += 1
+    return n
+
+
 def main():
     alt, neu = patche_bundle()
     seite = seite_html()
     umleitung_und_sitemap()
+    print('Menü in', patche_menue_html(), 'Seiten umgestellt')
     n = 0
     for p in ROOT.rglob('*.html'):
         t = p.read_text(encoding='utf8')
