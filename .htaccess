@@ -86,6 +86,9 @@ DirectorySlash Off
   RewriteCond %{HTTP_HOST} ^www\.robbe-consulting\.de [NC]
   RewriteRule ^(.*)$ https://robbe-consulting.de/$1 [R=301,L]
 
+  # 3b. Schreibweisen des Förderrechners -> /foerderrechner (Umlaut-URL, alter Name)
+  RewriteRule ^(?:f\xc3\xb6rderrechner|f\xc3\xb6rderfinder|foerderfinder)/?$ /foerderrechner [R=301,L]
+
   # 4. /index.html und /seite/index.html -> saubere URL
   RewriteCond %{THE_REQUEST} \s/+(?:(.+)/)?index\.html[\s?] [NC]
   RewriteRule ^ /%1 [R=301,L]
